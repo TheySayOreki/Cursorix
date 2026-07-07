@@ -1,22 +1,25 @@
 import { useState, useEffect } from "react";
 import { Card } from "./ui/card";
 import { Camera } from "lucide-react";
+import { LandmarkVisualizer } from "./LandmarkVisualizer";
 
 interface WebcamPreviewProps {
   isActive: boolean;
+  onGestureDetected?: (gesture: string) => void;
 }
 
 const API_BASE_URL = "http://localhost:8000/api";
 
-export function WebcamPreview({ isActive }: WebcamPreviewProps) {
+export function WebcamPreview({ isActive, onGestureDetected }: WebcamPreviewProps) {
   const [streamError, setStreamError] = useState(false);
+  
   useEffect(() => {
     if (!isActive) setStreamError(false);
   }, [isActive]);
 
   return (
     <Card className="p-6">
-      <h3 className="font-medium text-gray-900 mb-4">Camera Feed</h3>
+      <h3 className="font-medium text-gray-900 mb-4">Live Hand Tracking</h3>
       <div className="relative aspect-video bg-gray-900 rounded-lg overflow-hidden">
         {isActive ? (
           <>
@@ -29,19 +32,26 @@ export function WebcamPreview({ isActive }: WebcamPreviewProps) {
                 </div>
               </div>
             ) : (
-              <img
-                key={isActive ? "stream-on" : "stream-off"}
-                src={`${API_BASE_URL}/camera/stream/`}
-                alt="Camera feed"
-                className="w-full h-full object-contain"
-                onLoad={() => setStreamError(false)}
-                onError={() => setStreamError(true)}
-              />
+              <div className="relative w-full h-full">
+                <img
+                  key={isActive ? "stream-on" : "stream-off"}
+                  src={`${API_BASE_URL}/camera/stream/`}
+                  alt="Camera feed"
+                  className="w-full h-full object-contain"
+                  onLoad={() => setStreamError(false)}
+                  onError={() => setStreamError(true)}
+                />
+                
+                <LandmarkVisualizer
+                  isActive={isActive}
+                  onGestureDetected={onGestureDetected}
+                />
+              </div>
             )}
-            <div className="absolute top-4 left-4">
+            <div className="absolute top-4 left-4 z-20">
               <div className="flex items-center space-x-2 bg-red-500 text-white px-3 py-1.5 rounded-full text-xs font-medium">
                 <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
-                <span>LIVE</span>
+                <span>LIVE FEED + WS OVERLAY</span>
               </div>
             </div>
           </>
@@ -49,7 +59,10 @@ export function WebcamPreview({ isActive }: WebcamPreviewProps) {
           <div className="absolute inset-0 flex items-center justify-center">
             <div className="text-center">
               <Camera className="w-16 h-16 text-gray-700 mx-auto mb-4" />
-              <p className="text-gray-600 text-sm">Camera Inactive</p>
+              <p className="text-gray-600 text-sm font-medium">Camera Inactive</p>
+              <p className="text-xs text-gray-500 mt-1 max-w-[240px]">
+                Turn on Master Control to activate webcam tracking and WebSockets visual overlay.
+              </p>
             </div>
           </div>
         )}
@@ -61,7 +74,7 @@ export function WebcamPreview({ isActive }: WebcamPreviewProps) {
             isActive ? "text-green-600" : "text-gray-500"
           }`}
         >
-          {isActive ? "Camera Active" : "Camera Inactive"}
+          {isActive ? "Camera + WebSockets Active" : "Camera Inactive"}
         </span>
       </div>
     </Card>

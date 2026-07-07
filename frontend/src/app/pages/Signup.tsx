@@ -5,20 +5,44 @@ import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { Hand } from "lucide-react";
 
+const API_BASE_URL = "http://localhost:8000/api";
+
 export function Signup() {
   const navigate = useNavigate();
-  const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleSignup = (e: React.FormEvent) => {
+  const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMsg("");
+
     if (password !== confirmPassword) {
-      alert("Passwords do not match!");
+      setErrorMsg("Passwords do not match!");
       return;
     }
-    navigate("/dashboard");
+
+    setLoading(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/signup/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, email, password }),
+      });
+      const data = await response.json();
+      if (data.success) {
+        navigate("/dashboard");
+      } else {
+        setErrorMsg(data.message || "Failed to create account");
+      }
+    } catch {
+      setErrorMsg("Failed to reach server. Make sure backend is running.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -35,15 +59,21 @@ export function Signup() {
         </div>
 
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8">
+          {errorMsg && (
+            <div className="mb-4 rounded bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-600">
+              {errorMsg}
+            </div>
+          )}
+
           <form onSubmit={handleSignup} className="space-y-6">
             <div className="space-y-2">
-              <Label htmlFor="name">Full Name</Label>
+              <Label htmlFor="username">Username</Label>
               <Input
-                id="name"
+                id="username"
                 type="text"
-                placeholder="Jayesh Dangale"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
+                placeholder="yourusername"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
                 required
               />
             </div>
@@ -84,8 +114,8 @@ export function Signup() {
               />
             </div>
 
-            <Button type="submit" className="w-full">
-              Sign Up
+            <Button type="submit" className="w-full" disabled={loading}>
+              {loading ? "Creating Account..." : "Sign Up"}
             </Button>
 
             <div className="text-center">

@@ -6,6 +6,10 @@ import { GestureDetection } from "../components/GestureDetection";
 import { SensitivityControl } from "../components/SensitivityControl";
 import { GestureGuide } from "../components/GestureGuide";
 import { SystemStatus } from "../components/SystemStatus";
+import { CalibrationModal } from "../components/CalibrationModal";
+import { GestureCustomizer } from "../components/GestureCustomizer";
+import { Button } from "../components/ui/button";
+import { Target, ShieldAlert } from "lucide-react";
 
 const API_BASE_URL = "http://localhost:8000/api";
 
@@ -28,8 +32,40 @@ export function Dashboard() {
   const [cameraConnected, setCameraConnected] = useState(false);
   const [isToggling, setIsToggling] = useState(false);
   const [backendOffline, setBackendOffline] = useState(false);
+  
+  // Authentication & Configuration states
+  const [authenticated, setAuthenticated] = useState(false);
+  const [user, setUser] = useState<{ username: string; email: string } | null>(null);
+  const [isCalibrationOpen, setIsCalibrationOpen] = useState(false);
 
-  // Poll status when active; handle errors without crashing
+  // Check auth session on load
+  const checkAuth = useCallback(async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/me/`);
+      const data = await parseJsonSafe<{ authenticated: boolean; user?: { username: string; email: string } }>(response);
+      if (data && data.authenticated && data.user) {
+        setAuthenticated(true);
+        setUser(data.user);
+        // Fetch saved user configurations
+        const configResp = await fetch(`${API_BASE_URL}/config/`);
+        const configData = await configResp.json();
+        if (configData.success) {
+          setSensitivity(configData.sensitivity);
+        }
+      } else {
+        setAuthenticated(false);
+        setUser(null);
+      }
+    } catch {
+      setBackendOffline(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    checkAuth();
+  }, [checkAuth]);
+
+  // Poll status when active
   useEffect(() => {
     if (!systemActive) {
       setFps(0);
@@ -42,13 +78,22 @@ export function Dashboard() {
     const statusInterval = setInterval(async () => {
       try {
         const response = await fetch(`${API_BASE_URL}/status/`);
-        const data = await parseJsonSafe<{ success?: boolean; fps?: number; camera_connected?: boolean; current_gesture?: string; sensitivity?: number }>(response);
+        const data = await parseJsonSafe<{ 
+          success?: boolean; 
+          fps?: number; 
+          camera_connected?: boolean; 
+          current_gesture?: string; 
+          sensitivity?: number;
+        }>(response);
         if (data && data.success !== false) {
           setBackendOffline(false);
           failedPolls = 0;
           setFps(data.fps ?? 0);
           setCameraConnected(data.camera_connected ?? false);
-          setCurrentGesture(data.current_gesture ?? "idle");
+          
+          if (data.current_gesture) {
+            setCurrentGesture(data.current_gesture);
+          }
           if (typeof data.sensitivity === "number") setSensitivity(data.sensitivity);
         } else if (!response.ok) {
           failedPolls += 1;
@@ -96,34 +141,66 @@ export function Dashboard() {
   const handleSensitivityChange = useCallback(async (value: number[]) => {
     const newSensitivity = value[0];
     setSensitivity(newSensitivity);
-    if (!systemActive) return;
+    
     try {
-      const response = await fetch(`${API_BASE_URL}/sensitivity/`, {
+      const endpoint = authenticated ? "config/save/" : "sensitivity/";
+      const bodyPayload = { sensitivity: newSensitivity };
+      const response = await fetch(`${API_BASE_URL}/${endpoint}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sensitivity: newSensitivity }),
+        body: JSON.stringify(bodyPayload),
       });
       await parseJsonSafe(response);
     } catch {
-      // Non-blocking; sensitivity may still apply after next status poll
+      // Non-blocking
     }
-  }, [systemActive]);
+  }, [authenticated]);
+
+  const handleCalibrationComplete = () => {
+    checkAuth();
+  };
+
+  const handleWsGestureUpdate = (gesture: string) => {
+    if (gesture && gesture !== "idle") {
+      setCurrentGesture(gesture);
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-gray-50 pb-12">
       <Navbar isTracking={systemActive} />
 
       <main className="max-w-7xl mx-auto px-6 py-8">
-        <div className="mb-8">
-          <h1 className="text-3xl font-semibold text-gray-900 mb-2">Dashboard</h1>
-          <p className="text-gray-600">
-            A modern control environment built on responsive gesture recognition.
-          </p>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+          <div>
+            <h1 className="text-3xl font-semibold text-gray-900 mb-2">Command Dashboard</h1>
+            <p className="text-gray-600">
+              {authenticated ? (
+                <span>Welcome back, **{user?.username}**! Your configuration settings are loaded.</span>
+              ) : (
+                <span>A modern control environment built on responsive gesture recognition. Log in to save custom profiles.</span>
+              )}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <Button
+              onClick={() => setIsCalibrationOpen(true)}
+              variant="outline"
+              className="bg-white border-gray-200 hover:bg-gray-50"
+            >
+              <Target className="w-4 h-4 mr-2 text-blue-600" />
+              Configure Bounds
+            </Button>
+          </div>
         </div>
 
         {backendOffline && (
-          <div className="mb-4 rounded-lg bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800">
-            Backend unavailable. Start Django at <code className="bg-amber-100 px-1 rounded">python manage.py runserver</code> in the backend folder.
+          <div className="mb-4 rounded-lg bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800 flex items-center gap-2">
+            <ShieldAlert className="w-5 h-5 flex-shrink-0 text-amber-600" />
+            <span>
+              Backend unavailable. Start Django at <code className="bg-amber-100 px-1 rounded">python manage.py runserver</code> in the backend folder.
+            </span>
           </div>
         )}
 
@@ -138,14 +215,20 @@ export function Dashboard() {
 
         {/* Main Content Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-          {/* Left Column - Camera Feed */}
+          {/* Left Column - Live Camera Feed with visual overlay */}
           <div className="lg:col-span-2">
-            <WebcamPreview isActive={systemActive} />
+            <WebcamPreview 
+              isActive={systemActive} 
+              onGestureDetected={handleWsGestureUpdate}
+            />
           </div>
 
-          {/* Right Column - Gesture Guide */}
+          {/* Right Column - Custom Gesture mapper */}
           <div>
-            <GestureGuide />
+            <GestureCustomizer 
+              authenticated={authenticated}
+              onMappingsChanged={checkAuth}
+            />
           </div>
         </div>
 
@@ -177,7 +260,20 @@ export function Dashboard() {
             />
           </div>
         </div>
+
+        {/* Global Guide standard instructions */}
+        <div className="mt-6">
+          <GestureGuide />
+        </div>
       </main>
+
+      {/* Guided calibration coordinates setup modal */}
+      <CalibrationModal
+        isOpen={isCalibrationOpen}
+        onClose={() => setIsCalibrationOpen(false)}
+        systemActive={systemActive}
+        onCalibrationComplete={handleCalibrationComplete}
+      />
     </div>
   );
 }
