@@ -56,9 +56,8 @@ The application is built for local desktop control and features a full-stack dat
 
 ### Frontend
 
-1. Navigate to the frontend directory and install dependencies:
+1. Install dependencies from the repository root directory:
    ```bash
-   cd frontend
    npm install
    ```
 
@@ -72,7 +71,7 @@ The application is built for local desktop control and features a full-stack dat
    ```
    Backend REST APIs will be available at `http://localhost:8000`.
 
-2. **Start the frontend** (from `frontend/`):
+2. **Start the frontend** (from the repository root directory):
    ```bash
    npm run dev
    ```
@@ -80,30 +79,28 @@ The application is built for local desktop control and features a full-stack dat
 
 3. Open the browser, register an account (or log in) to load your custom settings, and enable **Master Control** to begin.
 
+
 ---
 
 ## Folder Structure
 
 ```
 Cursorix/
-├── backend/
-│   ├── gesture_controller/    # Django project settings and routing
-│   ├── gesture_api/          # App: views, models, migrations, and gesture_engine
+├── backend/                  # Django project, app views, and gesture_engine
+│   ├── gesture_controller/
+│   ├── gesture_api/
 │   ├── manage.py
 │   └── requirements.txt
-├── frontend/
-│   ├── src/
-│   │   ├── app/
-│   │   │   ├── components/    # UI panels, canvas visualizer, calibration modals
-│   │   │   ├── pages/         # Login, Signup, Dashboard, Profile
-│   │   │   ├── App.tsx
-│   │   │   └── routes.tsx
-│   │   ├── main.tsx
-│   │   └── styles/
-│   ├── index.html
-│   ├── package.json
-│   └── vite.config.ts
-└── README.md
+├── src/                      # React components, pages, routes, and styles
+│   ├── app/
+│   │   ├── components/       # Canvas visualizer, calibration, custom mapping
+│   │   └── pages/            # Login, Signup, Dashboard, Profile
+│   ├── main.tsx
+│   └── styles/
+├── index.html                # Vite entry template
+├── package.json              # NPM dependencies config
+├── vite.config.ts            # Vite bundler configurations
+└── README.md                 # Documentation
 ```
 
 ---
